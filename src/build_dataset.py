@@ -3,7 +3,14 @@ Build the training dataset for the HSN code classifier.
 
 Each row = (product description text, 4-digit HSN heading).
 
-Three sources of text are combined for every heading in chapters 84, 85, 88, 90:
+Coverage (299 headings):
+  * full chapters 72-76 and 81 (metals: steel, copper, nickel / Inconel, aluminium,
+    titanium and other base metals) and 84, 85, 88, 90 (machinery, electrical,
+    aircraft & spacecraft, instruments)
+  * 21 selected headings for rocket / spacecraft materials: propellants and gases,
+    resins, films, seals, adhesives, paints, pyro devices, carbon / glass / aramid fibre
+
+Three sources of text are combined for every heading:
 
 1. OFFICIAL HEADING TEXT  - the 4-digit heading description (WCO HS 2022 nomenclature,
                             which India's ITC-HS / Customs Tariff follows at 4 and 6 digits).
@@ -31,8 +38,29 @@ ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw" / "wco_hs2022_all.csv"
 OUT_DIR = ROOT / "data" / "processed"
 
-CHAPTERS = ["84", "85", "88", "90"]
+CHAPTERS = ["72", "73", "74", "75", "76", "81", "84", "85", "88", "90"]
+# Single headings from other chapters that matter for rocket and spacecraft building
+EXTRA_HEADINGS = ["2710", "2804", "2811", "2825", "2829", "2928", "3208", "3506", "3601",
+                  "3602", "3603", "3904", "3907", "3920", "3921", "3926", "4016", "5402",
+                  "6815", "7019"]
 CHAPTER_NAMES = {
+    "27": "Mineral fuels, mineral oils",
+    "28": "Inorganic chemicals",
+    "29": "Organic chemicals",
+    "32": "Paints, varnishes, coatings",
+    "35": "Glues and adhesives",
+    "36": "Explosives, propellants, pyrotechnic products",
+    "39": "Plastics and articles thereof",
+    "40": "Rubber and articles thereof",
+    "54": "Man-made filaments (aramid, nylon)",
+    "68": "Articles of stone, carbon fibre and graphite",
+    "70": "Glass and glass fibre",
+    "72": "Iron and steel",
+    "73": "Articles of iron or steel",
+    "74": "Copper and articles thereof",
+    "75": "Nickel and articles thereof",
+    "76": "Aluminium and articles thereof",
+    "81": "Other base metals (titanium, tungsten, molybdenum, niobium ...)",
     "84": "Nuclear reactors, boilers, machinery and mechanical appliances",
     "85": "Electrical machinery and equipment, sound and TV apparatus",
     "88": "Aircraft, spacecraft and parts thereof",
@@ -52,6 +80,21 @@ USES = ["for laboratory use", "for R&D", "for space programme", "for production 
 SPECS = ["model {m}", "part no {m}", "make {b}", "type {m}", "{n} nos", "qty {n} pcs",
          "sr no {m}", "{n} units", "as per PO {n}", "rev {r}", "{n} sets"]
 BRANDS = ["ABC", "XYZ", "Acme", "Orion", "Delta", "Nova", "Apex", "Zenith", "Vega", "Sigma"]
+
+
+def product_group(hsn4: str) -> str:
+    """Six broad groups used for EDA plots and group-level confusion matrices."""
+    ch = int(hsn4[:2])
+    if ch < 72:
+        return "Materials & chemicals"
+    if ch <= 81:
+        return "Metals"
+    return {84: "Machinery (84)", 85: "Electrical (85)", 88: "Aircraft & spacecraft (88)",
+            90: "Instruments (90)"}[ch]
+
+
+GROUPS = ["Metals", "Materials & chemicals", "Machinery (84)", "Electrical (85)",
+          "Aircraft & spacecraft (88)", "Instruments (90)"]
 
 
 def _model_no(rng):
@@ -102,7 +145,7 @@ def clean_official(text):
 def build():
     rng = random.Random(SEED)
     hs = pd.read_csv(RAW, dtype=str)
-    hs = hs[hs["hscode"].str[:2].isin(CHAPTERS)]
+    hs = hs[hs["hscode"].str[:2].isin(CHAPTERS) | hs["hscode"].str[:4].isin(EXTRA_HEADINGS)]
     headings = hs[hs["level"] == "4"][["hscode", "description"]]
     subheadings = hs[hs["level"] == "6"][["hscode", "description"]]
 
@@ -126,12 +169,14 @@ def build():
 
     df = pd.DataFrame(rows, columns=["description", "hsn4", "source", "base_term"])
     df["chapter"] = df["hsn4"].str[:2]
+    df["group"] = df["hsn4"].map(product_group)
     df = df[df["description"].str.len() > 2].drop_duplicates(subset=["description", "hsn4"])
     df = df.sample(frac=1, random_state=SEED).reset_index(drop=True)
 
     heads = headings.rename(columns={"hscode": "hsn4", "description": "heading_description"})
     heads["chapter"] = heads["hsn4"].str[:2]
     heads["chapter_name"] = heads["chapter"].map(CHAPTER_NAMES)
+    heads["group"] = heads["hsn4"].map(product_group)
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     df.to_csv(OUT_DIR / "hsn_dataset.csv", index=False)

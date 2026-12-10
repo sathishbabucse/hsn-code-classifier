@@ -40,9 +40,10 @@ headings = get_headings()
 with st.sidebar:
     st.header("About")
     st.write(
-        "Predicts the **4-digit HSN heading** for a product description, for chapters "
-        "**84** (machinery), **85** (electrical), **88** (aircraft & spacecraft) and "
-        "**90** (optical, measuring, medical instruments)."
+        "Predicts the **4-digit HSN heading** for a product description across **299 headings**: "
+        "metals (**72-76, 81**: steel, copper, Inconel, aluminium, titanium), machinery (**84**), "
+        "electrical (**85**), aircraft & spacecraft (**88**), instruments (**90**), plus rocket "
+        "materials such as carbon fibre, resins, seals, propellants and pyro devices."
     )
     st.write("Model: TF-IDF (word + character) → Linear SVM with calibrated probabilities.")
     st.caption(
@@ -53,7 +54,9 @@ with st.sidebar:
     examples = ["satellite ring interface", "Li-ion battery pack 28V for spacecraft",
                 "fibre optic gyroscope", "quadcopter drone with camera",
                 "vacuum circuit breaker 33 kV", "5 axis CNC machining centre",
-                "helium leak detector", "laptop 16GB RAM 512GB SSD"]
+                "helium leak detector", "aluminium alloy AA2219 plate",
+                "Ti-6Al-4V titanium bar", "ammonium perchlorate oxidiser",
+                "laptop 16GB RAM 512GB SSD"]
     for ex in examples:
         if st.button(ex, width="stretch"):
             st.session_state["query"] = ex
@@ -61,6 +64,9 @@ with st.sidebar:
 # ---------------------------------------------------------------- step 1: predict
 st.title("📦 HSN Code Classifier")
 st.write("Describe the product as it would appear on an invoice or purchase order.")
+
+if "query" not in st.session_state:
+    st.session_state["query"] = "satellite ring interface"     # worked example shown on first load
 
 query = st.text_input("Product description", key="query",
                       placeholder="e.g. satellite ring interface for separation system")
@@ -76,7 +82,7 @@ cols = st.columns(3)
 for col, (rank, t) in zip(cols, enumerate(top3, start=1)):
     h = headings.loc[t["hsn4"]]
     with col:
-        st.caption(f"#{rank} · Chapter {h['chapter']}")
+        st.caption(f"#{rank} · Chapter {h['chapter']} · {h['group']}")
         st.markdown(f"## {t['hsn4']}")
         st.markdown(f"**{t['confidence']:.0%} confidence**")
         st.caption(h["heading_description"])

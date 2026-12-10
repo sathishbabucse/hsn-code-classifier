@@ -39,8 +39,8 @@ EXPORT_DOCS = [
 # ---------------------------------------------------------------------------
 # Indicative rates (percent). Chapter defaults, then heading overrides.
 # ---------------------------------------------------------------------------
-CHAPTER_DEFAULT_BCD = {"84": 7.5, "85": 10.0, "88": 2.5, "90": 7.5}
-CHAPTER_DEFAULT_IGST = {"84": 18.0, "85": 18.0, "88": 18.0, "90": 18.0}
+CHAPTER_DEFAULT_BCD = {"84": 7.5, "85": 10.0, "88": 2.5, "90": 7.5, "36": 10.0}   # others: 7.5
+CHAPTER_DEFAULT_IGST = {}                                                       # all: 18
 
 BCD_OVERRIDES = {
     # IT / ITA-1 items usually at nil BCD
@@ -50,6 +50,8 @@ BCD_OVERRIDES = {
     "8517": 15.0, "8518": 20.0, "8528": 20.0, "8504": 15.0,
     # Aircraft / spacecraft
     "8802": 2.5, "8806": 10.0, "8807": 2.5,
+    # Metal scrap carries low BCD
+    "7204": 0.0, "7404": 2.5, "7503": 0.0, "7602": 2.5,
 }
 IGST_OVERRIDES = {
     # 5% slab after GST rate rationalisation (22 Sep 2025)
@@ -58,6 +60,7 @@ IGST_OVERRIDES = {
     "8802": 5.0, "8807": 5.0, "8805": 5.0,                # aircraft, parts, simulators
     "9018": 5.0, "9019": 5.0, "9020": 5.0, "9021": 5.0, "9022": 5.0,  # medical devices
     "9004": 5.0,                                          # spectacles
+    "2710": 0.0,   # ATF, petrol, diesel are outside GST (lubricants are 18%: edit the rate)
 }
 
 SWS_RATE = 10.0  # Social Welfare Surcharge, % of BCD
@@ -165,6 +168,53 @@ POLICY_RULES = {
     "9030": PolicyInfo(notes=[SCOMET_CAT8 + " High-frequency analysers and radiation detectors may be listed."]),
     "9031": PolicyInfo(notes=["Some CMMs and test systems are dual-use; check SCOMET Category 8 before export."]),
 }
+
+STEEL_QCO = "BIS certification under the Steel and Steel Products Quality Control Orders (most flat, long and stainless products)."
+ALU_QCO = "BIS certification under the Aluminium and Aluminium Alloys Quality Control Order for many products."
+SCRAP = ["Pre-Shipment Inspection Certificate (PSIC) from an approved agency",
+         "Compliance with Hazardous and Other Wastes Rules, 2016 (no radioactive / explosive contamination)"]
+SCOMET_MATERIALS = ("Export may be SCOMET-controlled (Category 3 / 5 / 8: materials) for high-strength grades "
+                    "listed for missile or nuclear use, e.g. maraging steel, high-strength aluminium alloys, "
+                    "titanium alloys, carbon / aramid fibre, tungsten and niobium alloys.")
+PROPELLANT = ("Rocket propellant or its ingredient: export likely needs a SCOMET licence (Category 5); "
+              "storage needs PESO / MSIHC compliance.")
+DG = "Ships as dangerous goods: MSDS, UN number and DG declaration required."
+
+for code in ["7208", "7209", "7210", "7211", "7212", "7213", "7214", "7216", "7217", "7219",
+             "7220", "7222", "7223", "7225", "7226", "7228"]:
+    POLICY_RULES[code] = PolicyInfo(licences=[STEEL_QCO])
+for code in ["7224", "7225", "7228"]:
+    POLICY_RULES[code] = PolicyInfo(export_policy="Free, subject to SCOMET",
+                                    licences=[STEEL_QCO, SCOMET_MATERIALS],
+                                    notes=["Maraging steel (rocket motor cases) is a listed material.", SPACE_EXEMPTION])
+for code in ["7601", "7604", "7605", "7606", "7607", "7608"]:
+    POLICY_RULES[code] = PolicyInfo(export_policy="Free, subject to SCOMET for listed alloys",
+                                    licences=[ALU_QCO], notes=[SCOMET_MATERIALS, SPACE_EXEMPTION])
+for code in ["7204", "7404", "7503", "7602"]:
+    POLICY_RULES[code] = PolicyInfo("Free, subject to conditions", licences=SCRAP)
+for code in ["7505", "7506", "7507", "8101", "8102", "8103", "8108", "8112", "5402", "6815", "7019"]:
+    POLICY_RULES[code] = PolicyInfo(export_policy="Free, subject to SCOMET for listed grades",
+                                    notes=[SCOMET_MATERIALS, SPACE_EXEMPTION])
+POLICY_RULES["8112"].notes.insert(0, "Beryllium is toxic and its export is tightly controlled.")
+for code in ["2825", "2928", "2811", "2829"]:
+    POLICY_RULES[code] = PolicyInfo(export_policy="Free, subject to SCOMET",
+                                    licences=[PROPELLANT],
+                                    notes=[DG, "Covered by the Manufacture, Storage and Import of Hazardous "
+                                               "Chemical (MSIHC) Rules, 1989.", SPACE_EXEMPTION])
+POLICY_RULES["2804"] = PolicyInfo(notes=[DG + " Cryogenic liquids (LOX, LH2, LN2) need approved cryogenic containers; "
+                                              "PESO rules apply to compressed gas cylinders.", SPACE_EXEMPTION])
+POLICY_RULES["2710"] = PolicyInfo("Free for most items; some (e.g. SKO kerosene) canalised through STE",
+                                  "Free / STE at 8-digit level",
+                                  ["Canalised items are imported only through the designated State Trading Enterprise (e.g. IOCL)",
+                                   "PESO licence for storage of petroleum (Petroleum Rules, 2002)"],
+                                  ["ATF, petrol and diesel are outside GST; customs levies other duties instead, so the IGST "
+                                   "default here is 0%. Lubricating oils attract 18% IGST.", DG])
+for code in ["3601", "3602", "3603"]:
+    POLICY_RULES[code] = PolicyInfo("Restricted", "Free, subject to SCOMET",
+                                    ["Import licence under the Explosives Rules, 2008 from PESO",
+                                     "SCOMET licence for export of propellants and pyro devices (Category 5; Category 6 if military)"],
+                                    ["Ships as Class 1 dangerous goods (explosives); special packaging and transport approval.",
+                                     SPACE_EXEMPTION])
 
 
 def get_policy(hsn4: str) -> dict:

@@ -27,7 +27,7 @@ DATA = ROOT / "data" / "processed" / "hsn_dataset.csv"
 HEADINGS = ROOT / "data" / "processed" / "hsn_headings.csv"
 MODEL_PATH = ROOT / "models" / "hsn_model.joblib"
 
-BEST_C = 10.0  # regularisation strength picked by k-fold cross-validation in notebook 02
+BEST_C = 1.0   # regularisation strength picked by k-fold cross-validation in notebook 02
 
 
 def build_pipeline(C: float = BEST_C) -> Pipeline:
@@ -44,7 +44,7 @@ def train_and_save(path: Path = MODEL_PATH, C: float = BEST_C) -> Pipeline:
     for _, vec in pipe.named_steps["tfidf"].transformer_list:
         vec.stop_words_ = None          # drop the list of pruned words: only kept for inspection, saves space
     path.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump(pipe, path)
+    joblib.dump(pipe, path, compress=3)
     print(f"Model trained on {len(df):,} rows and saved to {path}")
     return pipe
 
