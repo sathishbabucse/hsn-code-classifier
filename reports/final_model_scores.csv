@@ -1,0 +1,3 @@
+,top-1 accuracy,top-3 accuracy
+unseen-names test,0.541,0.738
+real invoice lines,0.81,0.922
